@@ -60,12 +60,12 @@ pip install -e .
 
 ## Data
 
-Download the datasets from the Princeton ICML2014 repository and place them in `data/`:
-
-| File | URL |
-|------|-----|
-| `cullpdb_pc25_ref2016.npy` | https://www.princeton.edu/~jzthree/datasets/ICML2014/ |
-| `cb513.npy` | https://www.princeton.edu/~jzthree/datasets/ICML2014/ |
+The current training script expects three CSV files in `data/`: `train.csv`,
+`val.csv`, and `test.csv`. Each must contain `sequence` and `ss` columns, where
+`sequence` is an amino-acid sequence and `ss` is its same-length Q8 DSSP label
+string (`L`, `T`, `S`, `H`, `I`, `G`, `E`, `B`). These files are not included in
+the repository. The Princeton `.npy` files are supported by the separate
+`ProteinDataset` loader, but are not read by `scripts/train.py`.
 
 ---
 
@@ -103,6 +103,26 @@ python scripts/evaluate.py --model bi_lstm \
 
 The evaluator reports masked per-residue Q3 and Q8 accuracy. The `--model`
 arguments must match the model architecture used to create the checkpoint.
+
+## Web frontend
+
+The project includes a FastAPI app for interactive, residue-level prediction.
+Train a model (or provide a checkpoint), then start the app:
+
+```bash
+pip install -e .
+python scripts/train.py --model bi_lstm
+uvicorn app:app --reload
+```
+
+Open http://127.0.0.1:8000 and paste a sequence using standard amino acid
+letters (plus `X` for unknown). The interface displays predicted Q8 and Q3
+states per residue, Q8 confidence, and a downloadable CSV. Q3 is derived from
+the predicted Q8 state using the DSSP mapping shown in the interface.
+
+The app looks for `checkpoints/BiLSTM_best.pt` and `checkpoints/BiRNN_best.pt`.
+For checkpoints elsewhere, set `PSSP_BI_LSTM_CHECKPOINT` or
+`PSSP_BI_RNN_CHECKPOINT` to the checkpoint path before starting Uvicorn.
 
 ## Final Test Metrics
 

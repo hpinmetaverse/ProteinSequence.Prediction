@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f5f0"><title>Protein structure prediction</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar"><span class="project">PROTEIN STRUCTURE LAB</span><span class="status"><i></i><span id="apiStatus">Checking models</span></span></header>
+  <main>
+    <section class="intro intro-grid"><div class="intro-copy"><p class="eyebrow">SECONDARY STRUCTURE PREDICTION</p><h1>Read the shape<br>inside a sequence.</h1><p class="lede">Paste a protein sequence to predict its secondary structure, one residue at a time.</p><div class="quick-facts"><span><b>08</b> DSSP states</span><span><b>03</b> grouped classes</span><span><b>01</b> prediction per residue</span></div></div><div class="pipeline" aria-label="Prediction pipeline: amino acid sequence, bidirectional model, Q8 and Q3 residue structure"><div class="pipeline-top"><span>MODEL FLOW</span><span class="flow-line"></span><span>PER RESIDUE</span></div><div class="flow-body"><div class="flow-node sequence-node"><span class="node-label">AMINO ACIDS</span><div class="aa-chips"><i>M</i><i>K</i><i>W</i><i>V</i><i>T</i><i>F</i></div><small>sequence input</small></div><div class="flow-connector"><span>→</span></div><div class="flow-node model-node"><span class="model-orbit">↔</span><b>BiLSTM</b><small>bidirectional context</small></div><div class="flow-connector"><span>→</span></div><div class="flow-output"><span class="node-label">STRUCTURE</span><div class="state-bars q8-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="state-bars q3-bars"><i></i><i></i><i></i></div><small>Q8 detail · Q3 groups</small></div></div></div></section>
+    <section class="workspace">
+      <form id="predictForm" class="input-card">
+        <div class="card-head"><div><h2>Sequence</h2><p>Single-letter amino acid code</p></div><span id="residueCount">0 residues</span></div>
+        <textarea id="sequence" spellcheck="false" placeholder="Paste sequence, for example:&#10;MKWVTFISLLLLFSSAYS..." aria-label="Protein amino acid sequence"></textarea>
+        <div class="input-foot"><span>Accepts standard amino acids and X (unknown)</span><button type="button" id="clearBtn" class="text-button">Clear</button></div>
+        <div class="submit-row"><label for="model">Model</label><select id="model"><option value="bi_lstm">BiLSTM · recommended</option><option value="bi_rnn">BiRNN · baseline</option></select><button id="submitBtn" type="submit">Predict structure <span>→</span></button></div>
+        <p id="error" class="error" role="alert"></p>
+      </form>
+      <aside class="guide"><p class="eyebrow">HOW TO READ THE OUTPUT</p><h2>Two views.<br>One sequence.</h2><p>Q8 shows eight detailed DSSP states. Q3 groups them into coil, helix, and strand.</p><div class="legend"><div><b class="q8-color">Q8</b><span>L T S H I G E B</span></div><div><b class="q3-color">Q3</b><span>C&nbsp;&nbsp;&nbsp; H&nbsp;&nbsp;&nbsp; E</span></div></div><p class="mapping">L/T/S → C &nbsp;·&nbsp; H/I/G → H &nbsp;·&nbsp; E/B → E</p></aside>
+    </section>
+    <section id="results" class="results" hidden>
+      <div class="result-heading"><div><p class="eyebrow">PREDICTION</p><h2>Residue map</h2></div><div id="resultMeta" class="result-meta"></div></div>
+      <div class="tracks">
+        <div class="track-label"><b>Q8</b><span>8 states</span></div><div class="track q8-track" id="q8Track"></div>
+        <div class="track-label"><b>Q3</b><span>3 states</span></div><div class="track q3-track" id="q3Track"></div>
+        <div class="track-label"><b>AA</b><span>sequence</span></div><div class="track aa-track" id="aaTrack"></div>
+      </div>
+      <div class="result-bottom"><div class="key" id="key"></div><button id="downloadBtn" class="text-button">Download CSV ↓</button></div>
+      <p class="scroll-note">Scroll horizontally to inspect longer sequences. Hover over a residue for details.</p>
+    </section>
+    <footer>Built on the project’s bidirectional RNN and LSTM models <span>·</span> Predictions require a trained checkpoint</footer>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

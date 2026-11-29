@@ -14,6 +14,8 @@ setup(
         "pyyaml>=6.0",
         "matplotlib>=3.7",
         "seaborn>=0.12",
+        "fastapi>=0.110",
+        "uvicorn[standard]>=0.27",
     ],
     extras_require={
         "dev": ["pytest>=7.0", "black>=23.0", "ruff>=0.1"],
