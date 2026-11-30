@@ -1,8 +1,134 @@
-const form=document.querySelector('#predictForm'),sequenceInput=document.querySelector('#sequence'),count=document.querySelector('#residueCount'),error=document.querySelector('#error'),submit=document.querySelector('#submitBtn');
-const Q8_NAMES=['Loop / irregular','Turn','Bend','Alpha helix','Pi helix','3-10 helix','Beta strand','Beta bridge'];
-function clean(){return sequenceInput.value.toUpperCase().replace(/\s/g,'')}
-function updateCount(){const n=clean().length;count.textContent=`${n.toLocaleString()} ${n===1?'residue':'residues'}`}
-sequenceInput.addEventListener('input',updateCount);document.querySelector('#clearBtn').addEventListener('click',()=>{sequenceInput.value='';updateCount();error.textContent='';sequenceInput.focus()});
-fetch('/api/status').then(r=>r.json()).then(s=>{const ready=Object.values(s.models).some(Boolean);document.querySelector('#apiStatus').textContent=ready?`Models ready · ${s.device}`:'Train a model to enable predictions';document.querySelector('.status i').style.background=ready?'#5c8c63':'#c69d43'}).catch(()=>{document.querySelector('#apiStatus').textContent='Open the app to enable predictions'});
-function renderTrack(id,letters,names,kind){const el=document.getElementById(id);el.replaceChildren(...letters.split('').map((letter,i)=>{const cell=document.createElement('span');cell.className='track-cell';cell.textContent=letter;cell.title=`Residue ${i+1} · ${kind==='Q8'?names[i]:kind==='Q3'?({'C':'Coil','H':'Helix','E':'Strand'}[letter]):'Amino acid'}${kind==='AA'?'':` · ${letter}`}`;return cell}))}
-form.addEventListener('submit',async event=>{event.preventDefault();error.textContent='';const seq=clean();if(!seq){error.textContent='Enter an amino acid sequence first.';return}submit.disabled=true;submit.innerHTML='Predicting…';try{const response=await fetch('/api/predict',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sequence:seq,model:document.querySelector('#model').value})});const body=await response.text();let data=null;try{data=body?JSON.parse(body):null}catch{}if(!response.ok){if(!data)throw new Error(response.status===404?'Prediction API not found. Open the site at http://127.0.0.1:8000, not the editor preview.':`Prediction API returned HTTP ${response.status}.`);throw new Error(data.detail||'Prediction failed.')}if(!data)throw new Error('Prediction API returned an empty response. Start the FastAPI app at http://127.0.0.1:8000.');renderTrack('q8Track',data.q8,data.q8_names,'Q8');renderTrack('q3Track',data.q3,data.q3_names,'Q3');renderTrack('aaTrack',data.sequence,[],'AA');document.querySelector('#resultMeta').textContent=`${data.length} RESIDUES · ${data.model.toUpperCase()} · ${data.length?`${(data.confidence.reduce((a,b)=>a+b,0)/data.length*100).toFixed(1)}% MEAN Q8 CONFIDENCE`:''}`;document.querySelector('#key').innerHTML=Q8_NAMES.map((name,i)=>`<span><b>${'LTSHIGEB'[i]}</b>${name}</span>`).join('');document.querySelector('#results').hidden=false;document.querySelector('#results').scrollIntoView({behavior:'smooth',block:'start'});document.querySelector('#downloadBtn').onclick=()=>{const lines=['position,amino_acid,q8,q8_name,q3,q3_name,q8_confidence',...Array.from({length:data.length},(_,i)=>[i+1,data.sequence[i],data.q8[i],data.q8_names[i],data.q3[i],data.q3_names[i],data.confidence[i]].join(','))];const blob=new Blob([lines.join('\n')],{type:'text/csv'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='protein-structure-prediction.csv';a.click();URL.revokeObjectURL(url)}}catch(e){error.textContent=e instanceof TypeError?'Run `uvicorn app:app --reload` from the project folder to enable model predictions.':e.message}finally{submit.disabled=false;submit.innerHTML='Predict structure <span>→</span>'}});
+const form = document.querySelector('#predictForm');
+const sequenceInput = document.querySelector('#sequence');
+const count = document.querySelector('#residueCount');
+const error = document.querySelector('#error');
+const submit = document.querySelector('#submitBtn');
+const Q8_CODES = 'LTSHIGEB';
+const Q8_NAMES = ['Loop / irregular', 'Turn', 'Bend', 'Alpha helix', 'Pi helix', '3-10 helix', 'Beta strand', 'Beta bridge'];
+
+function cleanSequence() {
+  return sequenceInput.value.toUpperCase().replace(/\s/g, '');
+}
+
+function updateCount() {
+  const length = cleanSequence().length;
+  count.textContent = `${length.toLocaleString()} ${length === 1 ? 'residue' : 'residues'}`;
+}
+
+function renderTrack(id, letters, names, kind) {
+  const track = document.getElementById(id);
+  track.replaceChildren(...letters.split('').map((letter, index) => {
+    const cell = document.createElement('span');
+    const stateName = kind === 'Q8'
+      ? names[index]
+      : kind === 'Q3'
+        ? ({ C: 'Coil', H: 'Helix', E: 'Strand' })[letter]
+        : 'Amino acid';
+    cell.className = 'track-cell';
+    cell.textContent = letter;
+    cell.title = `Residue ${index + 1} · ${stateName}${kind === 'AA' ? '' : ` · ${letter}`}`;
+    return cell;
+  }));
+}
+
+sequenceInput.addEventListener('input', updateCount);
+document.querySelector('#clearBtn').addEventListener('click', () => {
+  sequenceInput.value = '';
+  updateCount();
+  error.textContent = '';
+  sequenceInput.focus();
+});
+
+fetch('/api/status')
+  .then(response => response.json())
+  .then(status => {
+    const ready = Object.values(status.models).some(Boolean);
+    document.querySelector('#apiStatus').textContent = ready
+      ? `Models ready · ${status.device}`
+      : 'Train a model to enable predictions';
+    document.querySelector('.status i').style.background = ready ? '#5c8c63' : '#c69d43';
+  })
+  .catch(() => {
+    document.querySelector('#apiStatus').textContent = 'Open the app to enable predictions';
+  });
+
+document.querySelectorAll('[data-copy]').forEach(button => {
+  button.addEventListener('click', async () => {
+    const target = document.getElementById(button.dataset.copy);
+    if (!target.textContent) return;
+    try {
+      await navigator.clipboard.writeText(target.textContent);
+      button.textContent = 'Copied';
+      window.setTimeout(() => { button.textContent = 'Copy'; }, 1200);
+    } catch {
+      error.textContent = 'Clipboard access is unavailable in this browser.';
+    }
+  });
+});
+
+form.addEventListener('submit', async event => {
+  event.preventDefault();
+  error.textContent = '';
+  const sequence = cleanSequence();
+  if (!sequence) {
+    error.textContent = 'Enter an amino acid sequence first.';
+    return;
+  }
+
+  submit.disabled = true;
+  submit.textContent = 'Predicting…';
+  try {
+    const response = await fetch('/api/predict', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sequence, model: document.querySelector('#model').value }),
+    });
+    const body = await response.text();
+    let data = null;
+    try { data = body ? JSON.parse(body) : null; } catch { /* handled below */ }
+
+    if (!response.ok) {
+      if (!data) {
+        throw new Error(response.status === 404
+          ? 'Prediction API not found. Open http://127.0.0.1:8000, not the editor preview.'
+          : `Prediction API returned HTTP ${response.status}.`);
+      }
+      throw new Error(data.detail || 'Prediction failed.');
+    }
+    if (!data) throw new Error('Prediction API returned an empty response. Start the app at http://127.0.0.1:8000.');
+
+    renderTrack('q8Track', data.q8, data.q8_names, 'Q8');
+    renderTrack('q3Track', data.q3, data.q3_names, 'Q3');
+    renderTrack('aaTrack', data.sequence, [], 'AA');
+    document.querySelector('#q8Sequence').textContent = data.q8;
+    document.querySelector('#q3Sequence').textContent = data.q3;
+    document.querySelector('#resultMeta').textContent = `${data.length} RESIDUES · ${data.model.toUpperCase()} · ${(data.confidence.reduce((sum, value) => sum + value, 0) / data.length * 100).toFixed(1)}% MEAN Q8 CONFIDENCE`;
+    document.querySelector('#key').innerHTML = Q8_NAMES.map((name, index) => `<span><b>${Q8_CODES[index]}</b>${name}</span>`).join('');
+    document.querySelector('#results').hidden = false;
+    document.querySelector('#results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+    document.querySelector('#downloadBtn').onclick = () => {
+      const rows = [
+        'position,amino_acid,q8,q8_name,q3,q3_name,q8_confidence',
+        ...Array.from({ length: data.length }, (_, index) => [
+          index + 1, data.sequence[index], data.q8[index], data.q8_names[index],
+          data.q3[index], data.q3_names[index], data.confidence[index],
+        ].join(',')),
+      ];
+      const blob = new Blob([rows.join('\n')], { type: 'text/csv' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'protein-structure-prediction.csv';
+      link.click();
+      URL.revokeObjectURL(url);
+    };
+  } catch (exception) {
+    error.textContent = exception instanceof TypeError
+      ? 'Run `uvicorn app:app --reload` from the project folder to enable model predictions.'
+      : exception.message;
+  } finally {
+    submit.disabled = false;
+    submit.innerHTML = 'Predict structure <span>→</span>';
+  }
+});
