@@ -5,6 +5,7 @@ const error = document.querySelector('#error');
 const submit = document.querySelector('#submitBtn');
 const Q8_CODES = 'LTSHIGEB';
 const Q8_NAMES = ['Loop / irregular', 'Turn', 'Bend', 'Alpha helix', 'Pi helix', '3-10 helix', 'Beta strand', 'Beta bridge'];
+const VALID_AMINO_ACIDS = new Set('ACDEFGHIKLMNPQRSTVWXY');
 
 function cleanSequence() {
   return sequenceInput.value.toUpperCase().replace(/\s/g, '');
@@ -71,7 +72,16 @@ form.addEventListener('submit', async event => {
   error.textContent = '';
   const sequence = cleanSequence();
   if (!sequence) {
-    error.textContent = 'Enter an amino acid sequence first.';
+    error.textContent = 'Invalid sequence format. Enter a protein sequence using one-letter amino acid codes.';
+    return;
+  }
+  if (sequence.length > 2000) {
+    error.textContent = 'Invalid sequence format. Sequences must contain 2,000 residues or fewer.';
+    return;
+  }
+  const invalidSymbols = [...new Set([...sequence].filter(letter => !VALID_AMINO_ACIDS.has(letter)))];
+  if (invalidSymbols.length) {
+    error.textContent = `Invalid sequence format. Unsupported character(s): ${invalidSymbols.join(' ')}. Use amino acid codes A–Y, plus X for unknown.`;
     return;
   }
 
@@ -93,7 +103,10 @@ form.addEventListener('submit', async event => {
           ? 'Prediction API not found. Open http://127.0.0.1:8000, not the editor preview.'
           : `Prediction API returned HTTP ${response.status}.`);
       }
-      throw new Error(data.detail || 'Prediction failed.');
+      const detail = Array.isArray(data.detail)
+        ? data.detail.map(issue => issue.msg).join('; ')
+        : data.detail;
+      throw new Error(detail || 'Prediction failed.');
     }
     if (!data) throw new Error('Prediction API returned an empty response. Start the app at http://127.0.0.1:8000.');
 
