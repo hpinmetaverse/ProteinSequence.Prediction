@@ -121,10 +121,10 @@ python scripts/train.py --model bi_lstm
 uvicorn app:app --reload
 ```
 
-Open http://127.0.0.1:8000 and paste a sequence using standard amino acid
-letters (plus `X` for unknown). The interface displays predicted Q8 and Q3
-states per residue, Q8 confidence, and a downloadable CSV. Q3 is derived from
-the predicted Q8 state using the DSSP mapping shown in the interface.
+The interface accepts standard amino acid letters (plus `X` for unknown) and
+displays predicted Q8 and Q3 states per residue, Q8 confidence, and a
+downloadable CSV. Q3 is derived from the predicted Q8 state using the DSSP
+mapping shown in the interface.
 
 The app looks for `checkpoints/BiLSTM_best.pt` and `checkpoints/BiRNN_best.pt`.
 For checkpoints elsewhere, set `PSSP_BI_LSTM_CHECKPOINT` or
