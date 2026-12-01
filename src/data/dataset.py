@@ -3,9 +3,9 @@ PyTorch Datasets for Protein Secondary Structure Prediction.
 
 Two dataset classes are provided:
 
-1. ProteinDataset  — loads the Princeton/CullPDB-format .npy files
+1. ProteinDataset  — loads Princeton-format .npy files
    (CB513.npy shape (514, 700, 57) with one-hot + PSSM + Q8/Q3 labels).
-   Used for: CB513 test set evaluation.
+   Available as a separate dataset path; not used by the current CLI.
 
 2. CullPDBCSVDataset — loads the CB6133 Kaggle CSV files (train/val/test.csv)
    which contain AA sequence strings and Q8 DSSP character label strings.
@@ -138,7 +138,15 @@ class CullPDBCSVDataset(Dataset):
                 f"CSV must have columns {required_cols}, found {df.columns.tolist()}"
             )
 
-        # Drop rows where sequence length != label length (data integrity)
+        # Normalize case and whitespace before checking residue/label alignment.
+        df["sequence"] = (
+            df["sequence"].fillna("").astype(str).str.upper().str.replace(r"\s+", "", regex=True)
+        )
+        df["ss"] = (
+            df["ss"].fillna("").astype(str).str.upper().str.replace(r"\s+", "", regex=True)
+        )
+
+        # Drop rows where sequence length != label length (data integrity).
         mask = df["sequence"].str.len() == df["ss"].str.len()
         dropped = (~mask).sum()
         if dropped > 0:
@@ -147,6 +155,16 @@ class CullPDBCSVDataset(Dataset):
 
         self._sequences: list[str] = df["sequence"].tolist()
         self._labels: list[str] = df["ss"].tolist()
+
+        valid_q8_labels = set(_Q8_CHAR_TO_IDX)
+        for row_number, label in enumerate(self._labels, start=1):
+            invalid = set(label) - valid_q8_labels
+            if invalid:
+                symbols = ", ".join(sorted(invalid))
+                raise ValueError(
+                    f"Unsupported Q8 label(s) in {self.csv_path} row "
+                    f"{row_number + 1}: {symbols}"
+                )
 
     def __len__(self) -> int:
         return len(self._sequences)
@@ -177,7 +195,7 @@ class CullPDBCSVDataset(Dataset):
 
         # ── Q8 labels ─────────────────────────────────────────────────────────
         q8_labels = np.array(
-            [_Q8_CHAR_TO_IDX.get(c, 0) for c in ss], dtype=np.int64
+            [_Q8_CHAR_TO_IDX[c] for c in ss], dtype=np.int64
         )
 
         # ── Q3 labels (derived from Q8) ────────────────────────────────────────
@@ -219,7 +237,7 @@ class ProteinDataset(Dataset):
         split: Human-readable split label for logging.
 
     Example:
-        >>> ds = ProteinDataset("data/cb513.npy", split="test")
+        >>> ds = ProteinDataset("data/CB513.npy", split="test")
         >>> features, q8_labels, q3_labels = ds[0]
         >>> print(features.shape)   # (actual_len, 42)
     """
@@ -236,7 +254,7 @@ class ProteinDataset(Dataset):
         # Handle flat format (N, 39900) → reshape to (N, 700, 57)
         if raw.ndim == 2 and raw.shape[1] == 39900:
             raw = raw.reshape(raw.shape[0], 700, 57)
-        elif raw.ndim != 3 or raw.shape[1] != 700:
+        elif raw.ndim != 3 or raw.shape[1:] != (700, 57):
             raise ValueError(
                 f"Unexpected shape {raw.shape}. Expected (N, 700, 57) or (N, 39900)."
             )

@@ -12,7 +12,7 @@ import torch
 from torch import Tensor
 
 from src.data.collator import DynamicPaddingCollator, build_dataloader
-
+from src.data.dataset import CullPDBCSVDataset
 
 # ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -42,7 +42,7 @@ class TestDynamicPaddingCollator:
     def test_features_padded_to_max_len(self, collator):
         """Feature tensor must be padded to the longest sequence in the batch."""
         lengths = [30, 20, 50]
-        batch = [make_sample(l) for l in lengths]
+        batch = [make_sample(length) for length in lengths]
         features, _, _, _, _ = collator(batch)
         assert features.shape == (3, 50, 42)
 
@@ -117,10 +117,43 @@ class TestDynamicPaddingCollator:
     def test_uniform_length_batch(self, collator):
         """Batch where all sequences have the same length needs no padding."""
         batch = [make_sample(40) for _ in range(8)]
-        features, _, _, lengths, mask = collator(batch)
+        features, _, _, _, mask = collator(batch)
         assert features.shape == (8, 40, 42)
-        assert mask.all()  # No padding needed
+        assert mask.all()
 
+
+class TestCullPDBCSVDataset:
+    """Tests for CSV validation, encoding, and Q8-to-Q3 labels."""
+
+    def test_encodes_amino_acids_and_maps_labels(self, tmp_path):
+        csv_path = tmp_path / "sample.csv"
+        csv_path.write_text("sequence,ss\nacx,LTG\n", encoding="utf-8")
+
+        dataset = CullPDBCSVDataset(csv_path)
+        features, q8, q3 = dataset[0]
+
+        assert features.shape == (3, 21)
+        assert features.argmax(dim=-1).tolist() == [0, 1, 19]
+        assert q8.tolist() == [0, 1, 5]
+        assert q3.tolist() == [0, 0, 1]
+
+    def test_drops_rows_with_mismatched_lengths(self, tmp_path):
+        csv_path = tmp_path / "sample.csv"
+        csv_path.write_text(
+            "sequence,ss\nAC,LH\nACD,HH\n", encoding="utf-8"
+        )
+
+        dataset = CullPDBCSVDataset(csv_path)
+
+        assert len(dataset) == 1
+        assert dataset[0][0].shape == (2, 21)
+
+    def test_rejects_unsupported_q8_labels(self, tmp_path):
+        csv_path = tmp_path / "sample.csv"
+        csv_path.write_text("sequence,ss\nAC,LZ\n", encoding="utf-8")
+
+        with pytest.raises(ValueError, match="Unsupported Q8 label"):
+            CullPDBCSVDataset(csv_path)
 
 # ─── build_dataloader tests ────────────────────────────────────────────────────
 
@@ -129,7 +162,7 @@ class TestBuildDataloader:
 
     def test_returns_dataloader(self):
         """build_dataloader must return a torch DataLoader."""
-        from torch.utils.data import TensorDataset, DataLoader
+        from torch.utils.data import DataLoader
 
         # Minimal dataset of (features, q8, q3) tuples
         class TinyDataset(torch.utils.data.Dataset):

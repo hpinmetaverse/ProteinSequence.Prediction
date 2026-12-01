@@ -19,7 +19,7 @@ This model serves as the **baseline** for comparison against the enhanced Bi-LST
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 import torch
 import torch.nn as nn
@@ -173,7 +173,7 @@ class BiRNN(BaseModel):
                 - q8_preds: shape (batch_size, seq_len)
                 - q3_preds: shape (batch_size, seq_len) via Q8→Q3 mapping
         """
-        batch_size, seq_len, _ = x.shape
+        _, seq_len, _ = x.shape
 
         # ── 1. Embedding projection ───────────────────────────────────────────
         # (B, L, 42) → (B, L, embed_dim)

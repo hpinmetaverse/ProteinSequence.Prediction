@@ -7,16 +7,15 @@ Run with: pytest tests/test_metrics.py -v
 from __future__ import annotations
 
 import numpy as np
-import pytest
 import torch
 
 from src.utils.metrics import (
-    masked_accuracy,
-    compute_q3_accuracy,
-    compute_q8_accuracy,
+    EpochMetrics,
     compute_confusion_matrix,
     compute_per_class_f1,
-    EpochMetrics,
+    compute_q3_accuracy,
+    compute_q8_accuracy,
+    masked_accuracy,
 )
 
 

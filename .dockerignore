@@ -1,0 +1,13 @@
+.git
+.github
+.venv
+__pycache__
+*.py[cod]
+*.csv
+*.npy
+*.pdf
+tests
+configs
+docs
+logs
+data

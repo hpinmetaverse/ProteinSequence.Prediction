@@ -3,19 +3,21 @@
 > **JUET Major Project** | Harsh Vardhan Chauhan · Himanshu Sandip Patil · Rudransh Srivastava  
 > **Supervisor**: Dr. Ajay Kumar
 
-An end-to-end deep learning pipeline for predicting protein secondary structure in **8-state (Q8)** and **3-state (Q3)** categories from amino acid sequences, using **Bidirectional RNN** (baseline) and **2-layer stacked Bidirectional LSTM** (enhanced model).
+An end-to-end deep learning pipeline for predicting per-residue protein secondary structure in **8-state (Q8)** and **3-state (Q3)** categories. It compares a **Bidirectional RNN** baseline with a **two-layer bidirectional LSTM**. The active CLI experiment uses one-hot amino-acid CSV data; a separate loader supports Princeton-format NPY data with PSSM features.
 
 ---
 
 ## Project Structure
 
 ```
-major 1/
+ProteinSequence.Prediction/
 ├── docs/
-│   ├── PRD.md            # Product Requirements Document
-│   ├── ARCHITECTURE.md   # System architecture & model design
-│   ├── PHASES.md         # Weekwise development plan
-│   └── RULES.md          # Engineering & coding standards
+│   ├── PRD.md            # Project scope and implementation status
+│   ├── ARCHITECTURE.md   # Current system design
+│   ├── PHASES.md         # Completed work and next steps
+│   ├── RULES.md          # Engineering standards
+│   ├── project_report.pdf
+│   └── slides111.pdf
 ├── src/
 │   ├── models/
 │   │   ├── base_model.py # Abstract base class + Q8→Q3 mapping
@@ -35,7 +37,10 @@ major 1/
 │   └── evaluate.py       # Test-set evaluation entry point
 ├── data/                 # Supplied CSV splits and CB513 NPY data
 ├── checkpoints/          # Supplied Bi-RNN and BiLSTM checkpoints
-├── explanation.md        # Model, training, and evaluation rationale
+├── web/                  # Static prediction interface
+├── app.py                # FastAPI application
+├── Dockerfile            # Container deployment
+├── pyproject.toml        # Build and tool configuration
 └── tests/
     ├── test_models.py
     ├── test_dataset.py
@@ -46,16 +51,16 @@ major 1/
 
 ## Setup
 
+Requires Python 3.10 or newer.
+
 ```bash
-# Create environment
-conda create -n pssp python=3.10
-conda activate pssp
+# Create and activate an isolated environment
+python3 -m venv .venv
+source .venv/bin/activate
 
-# Install dependencies
-pip install torch torchvision numpy scikit-learn pyyaml pytest matplotlib seaborn
-
-# Install project as editable package
-pip install -e .
+# Install runtime and development dependencies
+python -m pip install --upgrade pip
+python -m pip install -e ".[dev]"
 ```
 
 ---
@@ -81,6 +86,9 @@ python scripts/train.py --model bi_lstm
 
 # Train Bi-RNN baseline
 python scripts/train.py --model bi_rnn
+
+# Train with a YAML configuration (CLI flags override YAML values)
+python scripts/train.py --config configs/bi_lstm_config.yaml
 
 # Custom hyperparameters
 python scripts/train.py --model bi_lstm --max_epochs 30 --batch_size 16 --hidden_dim 512
@@ -113,12 +121,11 @@ arguments must match the model architecture used to create the checkpoint.
 ## Web frontend
 
 The project includes a FastAPI app for interactive, residue-level prediction.
-Train a model (or provide a checkpoint), then start the app:
+The trained checkpoints are included in `checkpoints/`. For development, start
+the application from the project root:
 
 ```bash
-pip install -e .
-python scripts/train.py --model bi_lstm
-uvicorn app:app --reload
+uvicorn app:app
 ```
 
 The interface accepts standard amino acid letters (plus `X` for unknown) and
@@ -129,6 +136,23 @@ mapping shown in the interface.
 The app looks for `checkpoints/BiLSTM_best.pt` and `checkpoints/BiRNN_best.pt`.
 For checkpoints elsewhere, set `PSSP_BI_LSTM_CHECKPOINT` or
 `PSSP_BI_RNN_CHECKPOINT` to the checkpoint path before starting Uvicorn.
+Sequence-only web inference requires a 21-input checkpoint; PSSM generation is
+not implemented in the web service.
+
+### Container deployment
+
+The included Docker image packages the application and trained checkpoints. A
+hosted container platform should provide a `PORT` environment variable; the
+container binds to that port and to all interfaces.
+
+```bash
+docker build -t pssp .
+docker run --rm -e PORT=8000 -p 8000:8000 pssp
+```
+
+See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) for the environment contract and
+pre-publication checks. Use only trusted checkpoint files; PyTorch checkpoints
+are serialized Python artifacts.
 
 ## Final Test Metrics
 
@@ -141,17 +165,19 @@ containing 256 proteins:
 | BiLSTM | 72.35% | 60.07% |
 
 The BiLSTM improves over the Bi-RNN by 4.00 percentage points on Q3 and 3.20
-percentage points on Q8. These values match the submitted report's re-evaluation
-of the supplied checkpoints; the earlier README values referred to an older
-Bi-RNN checkpoint.
+percentage points on Q8. The BiLSTM's reported Q3 metric comes from its auxiliary
+Q3 head. The web interface derives the displayed Q3 string from Q8, so the UI's
+Q3 display is not the source of the reported Q3 accuracy.
 
 ---
 
 ## Testing
 
 ```bash
-# Run all unit tests (no dataset files required)
-pytest tests/ -v
+# Run the repository checks
+ruff check app.py src scripts tests
+python -m compileall -q app.py src scripts
+pytest
 
 # Run specific test module
 pytest tests/test_models.py -v
@@ -164,13 +190,18 @@ pytest tests/test_models.py -v
 | Component | Bi-RNN (Baseline) | Bi-LSTM (Enhanced) |
 |-----------|-------------------|---------------------|
 | Input | (B, L, 21) | (B, L, 21) |
-| Embedding | Linear(42→128) + LN + ReLU | Linear(42→128) + LN + ReLU |
+| Embedding | Linear(21→128) + LN + ReLU | Linear(21→128) + LN + ReLU |
 | Recurrent | 1× Bi-RNN (hidden=256) | 2× Bi-LSTM (hidden=256) |
 | Output dim | 512 | 512 |
 | Q8 head | Linear(512→8) | Linear(512→8) |
 | Q3 head | None (via mapping) | Linear(512→3) auxiliary |
 | Parameters | 204,808 | 2,376,203 |
 | Dropout | 0.3 | 0.3 |
+
+For the BiLSTM, the reported Q3 metric is computed from the auxiliary Q3 head.
+The web interface currently derives its displayed Q3 sequence by mapping Q8.
+See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for this distinction and
+known limitations.
 
 ---
 

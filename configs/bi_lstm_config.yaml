@@ -1,12 +1,12 @@
 # ──────────────────────────────────────────────────────────────────────────────
 # 2-Layer Stacked Bi-LSTM — Hyperparameter Configuration
 # ──────────────────────────────────────────────────────────────────────────────
-# Usage: configs/bi_lstm_config.yaml
-# Loaded by: scripts/train.py --model bi_lstm --config configs/bi_lstm_config.yaml
+# Usage: python scripts/train.py --config configs/bi_lstm_config.yaml
+# Explicit command-line options override values from this file.
 
 model:
   name: "BiLSTM"
-  input_dim: 42               # 21 one-hot amino acids + 21 PSSM columns
+  input_dim: 21               # Active CSV pipeline: one-hot amino acids only
   embed_dim: 128              # Linear projection dimension before LSTM layers
   hidden_dim: 256             # LSTM hidden units per direction (total per layer = 512)
   num_layers: 2               # Stacked bidirectional LSTM layers
@@ -36,9 +36,7 @@ training:
     label_pad_value: -1       # CrossEntropyLoss ignore_index for padded positions
 
 data:
-  train_path: "data/cullpdb_pc25_ref2016.npy"
-  test_path: "data/cb513.npy"
-  train_fraction: 0.8         # 80% train, 20% validation from CullPDB
+  data_dir: "data"            # Contains train.csv, val.csv, and test.csv
   seed: 42                    # Random seed for reproducible train/val split
   num_workers: 4              # DataLoader worker processes
   pin_memory: true            # Pin memory for faster GPU transfer

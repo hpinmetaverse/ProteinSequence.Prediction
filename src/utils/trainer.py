@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import json
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
 import torch
@@ -35,7 +35,6 @@ from torch.utils.data import DataLoader
 
 from src.models.base_model import BaseModel, ModelOutput
 from src.utils.metrics import EpochMetrics
-
 
 # ─── Configuration ────────────────────────────────────────────────────────────
 

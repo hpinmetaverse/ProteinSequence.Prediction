@@ -10,10 +10,9 @@ from __future__ import annotations
 import pytest
 import torch
 
-from src.models.base_model import q8_preds_to_q3, Q8_TO_Q3
-from src.models.bi_rnn import BiRNN, BiRNNConfig, build_bi_rnn
+from src.models.base_model import Q8_TO_Q3, q8_preds_to_q3
 from src.models.bi_lstm import BiLSTM, BiLSTMConfig, build_bi_lstm
-
+from src.models.bi_rnn import BiRNN, BiRNNConfig, build_bi_rnn
 
 # ─── Fixtures ─────────────────────────────────────────────────────────────────
 
@@ -169,6 +168,19 @@ class TestBiRNN:
 
 class TestBiLSTM:
     """Tests for the 2-layer stacked Bidirectional LSTM model."""
+
+    def test_effective_forget_gate_bias_is_one(self, bi_lstm_model):
+        """The summed PyTorch LSTM bias should initialize the forget gate to +1."""
+        for lstm in (bi_lstm_model.lstm_layer1, bi_lstm_model.lstm_layer2):
+            for direction in ("", "_reverse"):
+                bias_ih = getattr(lstm, f"bias_ih_l0{direction}")
+                bias_hh = getattr(lstm, f"bias_hh_l0{direction}")
+                start = bias_ih.numel() // 4
+                end = bias_ih.numel() // 2
+                effective_bias = bias_ih[start:end] + bias_hh[start:end]
+                assert torch.allclose(
+                    effective_bias, torch.ones_like(effective_bias)
+                )
 
     def test_forward_output_shape(self, bi_lstm_model, batch_input):
         """Q8 logits must have shape (B, L, 8)."""

@@ -8,20 +8,20 @@ Provides:
     - build_dataloader: Factory for DataLoader with DynamicPaddingCollator
 """
 
+from src.data.collator import DynamicPaddingCollator, build_dataloader
 from src.data.dataset import (
-    ProteinDataset,
-    CullPDBCSVDataset,
-    load_cullpdb_csv_splits,
-    split_dataset,
     INPUT_DIM,
     INPUT_DIM_CSV,
     INPUT_DIM_NPY,
-    NUM_Q8_CLASSES,
     NUM_Q3_CLASSES,
-    Q8_CLASS_NAMES,
+    NUM_Q8_CLASSES,
     Q3_CLASS_NAMES,
+    Q8_CLASS_NAMES,
+    CullPDBCSVDataset,
+    ProteinDataset,
+    load_cullpdb_csv_splits,
+    split_dataset,
 )
-from src.data.collator import DynamicPaddingCollator, build_dataloader
 
 __all__ = [
     # Dataset classes

@@ -25,7 +25,6 @@ Usage:
 from __future__ import annotations
 
 import torch
-import torch.nn.functional as F
 from torch import Tensor
 
 
@@ -161,7 +160,7 @@ def build_dataloader(
 
     Example:
         >>> from src.data.dataset import ProteinDataset
-        >>> ds = ProteinDataset("data/cb513.npy", split="test")
+        >>> ds = ProteinDataset("data/CB513.npy", split="test")
         >>> loader = build_dataloader(ds, batch_size=16, shuffle=False)
         >>> for feats, q8, q3, lengths, mask in loader:
         ...     print(feats.shape)   # (16, max_len_in_batch, 42)

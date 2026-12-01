@@ -9,9 +9,9 @@ Usage:
     from src.models import BiRNN, BiLSTM, BiRNNConfig, BiLSTMConfig, build_bi_rnn, build_bi_lstm
 """
 
-from src.models.base_model import BaseModel, ModelOutput, Q8_TO_Q3, q8_preds_to_q3
-from src.models.bi_rnn import BiRNN, BiRNNConfig, build_bi_rnn
+from src.models.base_model import Q8_TO_Q3, BaseModel, ModelOutput, q8_preds_to_q3
 from src.models.bi_lstm import BiLSTM, BiLSTMConfig, build_bi_lstm
+from src.models.bi_rnn import BiRNN, BiRNNConfig, build_bi_rnn
 
 __all__ = [
     # Base classes / types

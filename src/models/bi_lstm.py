@@ -211,11 +211,12 @@ class BiLSTM(BaseModel):
                     nn.init.kaiming_uniform_(param)
                 elif "bias" in name:
                     nn.init.zeros_(param)
-                    # Set forget gate bias to 1.0 (Jozefowicz et al. 2015)
-                    # LSTM bias layout: [forget, input, cell, output] × hidden_dim
-                    n = param.size(0)
-                    # Forget gate is the second quarter of the bias vector
-                    param.data[n // 4: n // 2].fill_(1.0)
+                    # PyTorch sums bias_ih and bias_hh. Put +1 in bias_ih only
+                    # so the effective forget-gate bias is +1, not +2.
+                    if name.startswith("bias_ih"):
+                        n = param.size(0)
+                        # PyTorch gate order is input, forget, cell, output.
+                        param.data[n // 4 : n // 2].fill_(1.0)
 
         for module in [self.q8_head, self.q3_head]:
             if module is not None:
@@ -282,7 +283,7 @@ class BiLSTM(BaseModel):
                 - q8_preds:  (batch_size, seq_len) — discrete Q8 class indices
                 - q3_preds:  (batch_size, seq_len) — discrete Q3 class indices
         """
-        batch_size, seq_len, _ = x.shape
+        _, seq_len, _ = x.shape
 
         # ── 1. Embedding projection: (B, L, 42) → (B, L, embed_dim) ─────────
         embedded = self.embedding(x)

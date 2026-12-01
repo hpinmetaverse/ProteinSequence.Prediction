@@ -16,20 +16,26 @@ env/
 *.env
 .python-version
 
-# Data files (too large for git)
-/data/
+# Data files (ignore generated data; keep the supplied benchmark assets tracked)
 /data_raw/
 *.zip
 *.npy
 *.npz
 *.h5
 *.hdf5
+/data/*
+!/data/CB513.npy
+!/data/train.csv
+!/data/val.csv
+!/data/test.csv
 
-# Model checkpoints (too large for git)
-/checkpoints/
+# Model checkpoints (ignore new checkpoints; keep supplied checkpoints tracked)
 *.pt
 *.pth
 *.ckpt
+/checkpoints/*
+!/checkpoints/BiLSTM_best.pt
+!/checkpoints/BiRNN_best.pt
 
 # Logs and outputs
 /logs/

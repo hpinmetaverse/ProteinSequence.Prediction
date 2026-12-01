@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+from functools import lru_cache
 from pathlib import Path
 
 import torch
@@ -11,16 +12,22 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, field_validator
 
 from src.data.dataset import _AA_ALPHABET, _AA_TO_IDX
+from src.models.base_model import q8_preds_to_q3
 from src.models.bi_lstm import BiLSTM, BiLSTMConfig
 from src.models.bi_rnn import BiRNN, BiRNNConfig
-from src.models.base_model import q8_preds_to_q3
 
 ROOT = Path(__file__).resolve().parent
 Q8 = "LTSHIGEB"
 Q8_NAMES = ["Loop", "Turn", "Bend", "Alpha helix", "Pi helix", "3-10 helix", "Beta strand", "Beta bridge"]
 Q3 = "CHE"
 Q3_NAMES = ["Coil", "Helix", "Strand"]
-DEVICE = torch.device("cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu")
+DEVICE = torch.device(
+    "cuda"
+    if torch.cuda.is_available()
+    else "mps"
+    if hasattr(torch.backends, "mps") and torch.backends.mps.is_available()
+    else "cpu"
+)
 
 app = FastAPI(title="Protein Structure Predictor", version="1.0.0")
 app.mount("/static", StaticFiles(directory=ROOT / "web"), name="static")
@@ -44,11 +51,22 @@ class PredictionRequest(BaseModel):
         return value
 
 
-def load_model(name: str):
+def checkpoint_path(name: str) -> Path:
     default_name = "BiLSTM" if name == "bi_lstm" else "BiRNN"
-    path = Path(os.getenv(f"PSSP_{name.upper()}_CHECKPOINT", ROOT / "checkpoints" / f"{default_name}_best.pt"))
+    path = Path(
+        os.getenv(
+            f"PSSP_{name.upper()}_CHECKPOINT",
+            ROOT / "checkpoints" / f"{default_name}_best.pt",
+        )
+    )
     if not path.is_absolute():
         path = ROOT / path
+    return path
+
+
+@lru_cache(maxsize=2)
+def load_model(name: str):
+    path = checkpoint_path(name)
     if not path.is_file():
         raise HTTPException(status_code=503, detail=f"No {name} checkpoint found. Train the model first or set PSSP_{name.upper()}_CHECKPOINT.")
     checkpoint = torch.load(path, map_location=DEVICE, weights_only=False)
@@ -56,6 +74,14 @@ def load_model(name: str):
     embed_dim = state["embedding.0.weight"].shape[0]
     input_dim = state["embedding.0.weight"].shape[1]
     hidden_dim = state["q8_head.weight"].shape[1] // 2
+    if input_dim != 21:
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                f"The {name} checkpoint expects {input_dim} input features. "
+                "Sequence-only web inference currently supports 21-feature CSV checkpoints."
+            ),
+        )
     if name == "bi_lstm":
         model = BiLSTM(BiLSTMConfig(input_dim=input_dim, embed_dim=embed_dim, hidden_dim=hidden_dim))
     else:
@@ -81,7 +107,13 @@ def frontend_script():
 
 @app.get("/api/status")
 def status():
-    return {"device": str(DEVICE), "models": {name: (ROOT / "checkpoints" / f"{'BiLSTM' if name == 'bi_lstm' else 'BiRNN'}_best.pt").exists() for name in ("bi_lstm", "bi_rnn")}}
+    return {
+        "device": str(DEVICE),
+        "models": {
+            name: checkpoint_path(name).is_file()
+            for name in ("bi_lstm", "bi_rnn")
+        },
+    }
 
 
 @app.post("/api/predict")

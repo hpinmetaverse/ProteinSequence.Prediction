@@ -100,7 +100,7 @@ form.addEventListener('submit', async event => {
     if (!response.ok) {
       if (!data) {
         throw new Error(response.status === 404
-          ? 'Prediction API not found. Open http://127.0.0.1:8000, not the editor preview.'
+          ? 'Prediction API route was not found. Serve the frontend from the application server.'
           : `Prediction API returned HTTP ${response.status}.`);
       }
       const detail = Array.isArray(data.detail)
@@ -108,7 +108,7 @@ form.addEventListener('submit', async event => {
         : data.detail;
       throw new Error(detail || 'Prediction failed.');
     }
-    if (!data) throw new Error('Prediction API returned an empty response. Start the app at http://127.0.0.1:8000.');
+    if (!data) throw new Error('Prediction API returned an empty response. Check the application server logs.');
 
     renderTrack('q8Track', data.q8, data.q8_names, 'Q8');
     renderTrack('q3Track', data.q3, data.q3_names, 'Q3');
@@ -138,7 +138,7 @@ form.addEventListener('submit', async event => {
     };
   } catch (exception) {
     error.textContent = exception instanceof TypeError
-      ? 'Run `uvicorn app:app --reload` from the project folder to enable model predictions.'
+      ? 'Could not reach the prediction service. Check that the application is running and try again.'
       : exception.message;
   } finally {
     submit.disabled = false;

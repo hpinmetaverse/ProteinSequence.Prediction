@@ -16,13 +16,14 @@ import torch
 # Ensure project root is on the path when this file is run directly.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from scripts.train import build_model
 from src.data.collator import build_dataloader
 from src.data.dataset import CullPDBCSVDataset
+from src.utils.cli_config import load_cli_defaults
 from src.utils.metrics import EpochMetrics
-from train import build_model
 
 
-def parse_args() -> argparse.Namespace:
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse evaluation command-line arguments."""
     parser = argparse.ArgumentParser(
         description="Evaluate a PSSP checkpoint on CSV test data.",
@@ -30,13 +31,28 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--model", choices=["bi_rnn", "bi_lstm"], required=True)
     parser.add_argument("--checkpoint", type=str, required=True)
+    parser.add_argument(
+        "--config",
+        type=str,
+        default=None,
+        help="Optional YAML config for model and data defaults.",
+    )
     parser.add_argument("--data_dir", type=str, default="data")
     parser.add_argument("--batch_size", type=int, default=32)
     parser.add_argument("--embed_dim", type=int, default=128)
     parser.add_argument("--hidden_dim", type=int, default=256)
     parser.add_argument("--dropout", type=float, default=0.3)
     parser.add_argument("--num_workers", type=int, default=0)
-    return parser.parse_args()
+    config_parser = argparse.ArgumentParser(add_help=False)
+    config_parser.add_argument("--config", type=str, default=None)
+    config_args, _ = config_parser.parse_known_args(argv)
+    if config_args.config:
+        try:
+            parser.set_defaults(**load_cli_defaults(config_args.config))
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
+
+    return parser.parse_args(argv)
 
 
 def main() -> None:
