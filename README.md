@@ -33,6 +33,8 @@ major 1/
 ├── scripts/
 │   ├── train.py          # CLI training entry point
 │   └── evaluate.py       # Test-set evaluation entry point
+├── data/                 # Supplied CSV splits and CB513 NPY data
+├── checkpoints/          # Supplied Bi-RNN and BiLSTM checkpoints
 ├── explanation.md        # Model, training, and evaluation rationale
 └── tests/
     ├── test_models.py
@@ -60,12 +62,14 @@ pip install -e .
 
 ## Data
 
-The current training script expects three CSV files in `data/`: `train.csv`,
-`val.csv`, and `test.csv`. Each must contain `sequence` and `ss` columns, where
-`sequence` is an amino-acid sequence and `ss` is its same-length Q8 DSSP label
-string (`L`, `T`, `S`, `H`, `I`, `G`, `E`, `B`). These files are not included in
-the repository. The Princeton `.npy` files are supported by the separate
-`ProteinDataset` loader, but are not read by `scripts/train.py`.
+The repository includes `data/train.csv`, `data/val.csv`, and `data/test.csv`.
+Each has `sequence` and `ss` columns, where `sequence` is an amino-acid sequence
+and `ss` is its same-length Q8 DSSP label string (`L`, `T`, `S`, `H`, `I`, `G`,
+`E`, `B`). The Princeton-format `data/CB513.npy` is also included and supported
+by the separate `ProteinDataset` loader; it is not read by the current
+`scripts/train.py` or `scripts/evaluate.py` CSV workflow. The active CLI models
+use 21-dimensional one-hot features; the NPY loader provides 42 features from
+one-hot amino acids plus PSSM values for future experiments.
 
 ---
 
@@ -88,6 +92,8 @@ python scripts/train.py --model bi_rnn --max_epochs 50 \
 
 Checkpoints are saved to `checkpoints/{model_name}_best.pt`.  
 Training history is saved to `logs/{model_name}_history.json`.
+The supplied `checkpoints/BiRNN_best.pt` and `checkpoints/BiLSTM_best.pt` can be
+used directly for evaluation and inference.
 
 ## Test-set Evaluation
 
@@ -131,11 +137,13 @@ containing 256 proteins:
 
 | Model | Test Q3 Accuracy | Test Q8 Accuracy |
 |-------|-----------------:|-----------------:|
-| Bi-RNN | 68.01% | 56.78% |
+| Bi-RNN | 68.35% | 56.87% |
 | BiLSTM | 72.35% | 60.07% |
 
-The BiLSTM improves over the Bi-RNN by 4.34 percentage points on Q3 and 3.29
-percentage points on Q8.
+The BiLSTM improves over the Bi-RNN by 4.00 percentage points on Q3 and 3.20
+percentage points on Q8. These values match the submitted report's re-evaluation
+of the supplied checkpoints; the earlier README values referred to an older
+Bi-RNN checkpoint.
 
 ---
 
